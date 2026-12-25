@@ -222,6 +222,12 @@ void ButtonConfigWidget::updateComboBox(QComboBox *comboBox, const Settings::Set
 {
   QString value = QString::fromStdString(entry.value());
   int index = comboBox->findData(value);
+  if (index < 0) {
+    const QString resolved = InputDriverManager::instance()->resolveActionName(value);
+    if (resolved != value) {
+      index = comboBox->findData(resolved);
+    }
+  }
   if (index >= 0) {
     comboBox->setCurrentIndex(index);
   } else {

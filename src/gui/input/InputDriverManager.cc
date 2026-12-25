@@ -86,6 +86,23 @@ void InputDriverManager::registerActions(const QList<QAction *>& actions, const 
   }
 }
 
+void InputDriverManager::registerActionAlias(const QString& alias, const QString& canonicalName)
+{
+  if (alias.isEmpty() || canonicalName.isEmpty() || alias == canonicalName) {
+    return;
+  }
+  this->actionAliases[alias.toStdString()] = canonicalName.toStdString();
+}
+
+QString InputDriverManager::resolveActionName(const QString& name) const
+{
+  const auto it = this->actionAliases.find(name.toStdString());
+  if (it != this->actionAliases.end()) {
+    return QString::fromStdString(it->second);
+  }
+  return name;
+}
+
 void InputDriverManager::init()
 {
   timer = new QTimer(this);

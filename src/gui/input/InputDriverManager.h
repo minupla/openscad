@@ -35,6 +35,7 @@
 #include <cstddef>
 #include <list>
 #include <string>
+#include <unordered_map>
 
 #include "gui/input/InputDriver.h"
 #include "gui/input/InputEventMapper.h"
@@ -56,6 +57,7 @@ private:
   drivers_t drivers;
 
   std::list<ActionStruct> actions;
+  std::unordered_map<std::string, std::string> actionAliases;
 
   InputEventMapper mapper;
 
@@ -80,6 +82,8 @@ public:
   void closeDrivers();
   void registerActions(const QList<QAction *>& actions, const QString& parent = QString(""),
                        const QString& target = QString(""));
+  void registerActionAlias(const QString& alias, const QString& canonicalName);
+  QString resolveActionName(const QString& name) const;
 
   static InputDriverManager *instance();
 
