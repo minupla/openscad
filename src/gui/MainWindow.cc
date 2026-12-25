@@ -489,6 +489,14 @@ void MainWindow::onActionEvent(InputEventAction *event)
   const std::string actionName = event->action;
   if (actionName.find("::") == std::string::npos) {
     QAction *action = findAction(this->menuBar()->actions(), actionName);
+    if (!action) {
+      const std::string resolved = InputDriverManager::instance()
+                                     ->resolveActionName(QString::fromStdString(actionName))
+                                     .toStdString();
+      if (resolved != actionName) {
+        action = findAction(this->menuBar()->actions(), resolved);
+      }
+    }
     if (action) {
       action->trigger();
     } else if ("viewActionTogglePerspective" == actionName) {
@@ -3178,14 +3186,7 @@ QString MainWindow::getCurrentFileName() const
  */
 QString MainWindow::getDockBaseName(const QString& title) const
 {
-  QString baseName = title;
-  // Remove mnemonic marker
-  baseName.remove('&');
-  // Remove hyphens
-  baseName.remove('-');
-  // Remove spaces
-  baseName.remove(' ');
-  return baseName;
+  return Dock::getBaseName(title);
 }
 
 void MainWindow::onTabManagerAboutToCloseEditor(EditorInterface *closingEditor)
@@ -3838,19 +3839,39 @@ void MainWindow::setupDocks()
   setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
   setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
 
-  // clang-format off
-  docks = {
-    {editorDock, _("&Editor")},
-    {consoleDock, _("&Console")},
-    {parameterDock, _("C&ustomizer")},
-    {errorLogDock, _("Error &Log")},
-    {animateDock, _("&Animate")},
-    {fontListDock, _("&Font List")},
-    {colorListDock, _("C&olor List")},
-    {viewportControlDock, _("&Viewport Control")},
-    {aiDock,_("&AI Chat")}
+  struct DockConfig {
+    Dock *dock;
+    const char *canonicalTitle;
+    const char *displayTitle;
   };
   // clang-format off
+  const std::vector<DockConfig> dockConfigs = {
+    {editorDock,          "&Editor",           _("&Editor")},
+    {consoleDock,         "&Console",          _("&Console")},
+    {parameterDock,       "C&ustomizer",       _("C&ustomizer")},
+    {errorLogDock,        "Error &Log",        _("Error &Log")},
+    {animateDock,         "&Animate",          _("&Animate")},
+    {fontListDock,        "&Font List",        _("&Font List")},
+    {colorListDock,       "C&olor List",       _("C&olor List")},
+    {viewportControlDock, "&Viewport Control", _("&Viewport Control")},
+    {aiDock,              "&AI Chat",          _("&AI Chat")}
+  };
+  // clang-format off
+
+  docks.clear();
+  docks.reserve(dockConfigs.size());
+  std::vector<std::pair<QString, QString>> dockTitlePairs;
+  dockTitlePairs.reserve(dockConfigs.size());
+  for (const auto& entry : dockConfigs) {
+    const QString displayTitle = QString::fromUtf8(entry.displayTitle);
+    docks.emplace_back(entry.dock, displayTitle);
+    dockTitlePairs.emplace_back(QString::fromLatin1(entry.canonicalTitle), displayTitle);
+  }
+
+  for (const auto& [alias, canonical] : Dock::buildLegacyToggleActionAliases(dockTitlePairs)) {
+    InputDriverManager::instance()->registerActionAlias(QString::fromStdString(alias),
+                                                        QString::fromStdString(canonical));
+  }
 
   // Connect the menu "Windows/Navigation" to slot that process it by opening in a pop menu
   // the navigationMenu.
@@ -3860,7 +3881,9 @@ void MainWindow::setupDocks()
   navigationMenu = new QMenu();
 
   // Create the docks, connect corresponding action and install menu entries
-  for (auto& [dock, title] : docks) {
+  for (const auto& entry : dockConfigs) {
+    Dock *dock = entry.dock;
+    const QString title = QString::fromUtf8(entry.displayTitle);
     dock->setName(title);
     dock->setFocusPolicy(Qt::FocusPolicy::StrongFocus);
 
@@ -3868,10 +3891,9 @@ void MainWindow::setupDocks()
     // correctly processed when the dock are floating (is in a different window that the mainwindow)
     dock->installEventFilter(this);
 
-    // Get the toggle action from Qt and set an objectName for DBus accessibility
+    // Get the toggle action from Qt and set a locale-independent objectName for bindings and DBus
     QAction *toggleAction = dock->toggleViewAction();
-    QString baseName = getDockBaseName(title);
-    toggleAction->setObjectName("windowActionToggle" + baseName);
+    toggleAction->setObjectName(Dock::getToggleActionName(QString::fromLatin1(entry.canonicalTitle)));
     menuWindow->addAction(toggleAction);
 
     auto dockAction = navigationMenu->addAction(title);

@@ -4,6 +4,7 @@
 #include <QDockWidget>
 #include <QRegularExpression>
 #include <QWidget>
+#include <unordered_set>
 
 namespace {
 
@@ -76,6 +77,54 @@ void Dock::setNameSuffix(const QString& namesuffix_)
 {
   namesuffix = namesuffix_;
   updateTitle();
+}
+
+/**
+ * Convert a dock title to a base name for action naming.
+ * Removes mnemonic markers (&), hyphens, and spaces.
+ * Examples: "&Editor" -> "Editor", "Error-&Log" -> "ErrorLog"
+ */
+QString Dock::getBaseName(const QString& title)
+{
+  QString baseName = title;
+  baseName.remove('&');
+  baseName.remove('-');
+  baseName.remove(' ');
+  return baseName;
+}
+
+QString Dock::getToggleActionName(const QString& canonicalTitle)
+{
+  return "windowActionToggle" + getBaseName(canonicalTitle);
+}
+
+std::unordered_map<std::string, std::string> Dock::buildLegacyToggleActionAliases(
+  const std::vector<std::pair<QString, QString>>& canonicalAndLocalizedTitles)
+{
+  std::unordered_map<std::string, int> localizedCounts;
+  std::unordered_set<std::string> canonicalNames;
+  canonicalNames.reserve(canonicalAndLocalizedTitles.size());
+
+  for (const auto& [canonicalTitle, localizedTitle] : canonicalAndLocalizedTitles) {
+    const std::string canonicalName = getToggleActionName(canonicalTitle).toStdString();
+    const std::string localizedName = getToggleActionName(localizedTitle).toStdString();
+    canonicalNames.insert(canonicalName);
+    if (localizedName != canonicalName) {
+      localizedCounts[localizedName]++;
+    }
+  }
+
+  std::unordered_map<std::string, std::string> aliases;
+  for (const auto& [canonicalTitle, localizedTitle] : canonicalAndLocalizedTitles) {
+    const std::string canonicalName = getToggleActionName(canonicalTitle).toStdString();
+    const std::string localizedName = getToggleActionName(localizedTitle).toStdString();
+    if (localizedName == canonicalName || localizedCounts[localizedName] != 1 ||
+        canonicalNames.count(localizedName) > 0) {
+      continue;
+    }
+    aliases.emplace(localizedName, canonicalName);
+  }
+  return aliases;
 }
 
 void Dock::onTopLevelStatusChanged(bool isTopLevel)
