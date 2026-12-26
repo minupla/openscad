@@ -46,6 +46,7 @@
 #include FT_TRUETYPE_IDS_H
 
 #include "core/AST.h"
+#include "io/fileutils.h"
 #include "platform/PlatformUtils.h"
 #include "utils/printutils.h"
 #include "utils/version_helper.h"
@@ -173,18 +174,17 @@ FontCache::FontCache()
     add_font_dir(std::string(home) + "/.fonts");
   }
 
-  const char *env_font_path = getenv("OPENSCAD_FONT_PATH");
-  if (env_font_path != nullptr) {
-    std::string paths(env_font_path);
+  const auto env_font_path = PlatformUtils::getenv("OPENSCAD_FONT_PATH");
+  if (env_font_path) {
+    std::string paths = *env_font_path;
     const std::string sep = PlatformUtils::pathSeparatorChar();
     using string_split_iterator = boost::split_iterator<std::string::iterator>;
     for (string_split_iterator it =
            boost::make_split_iterator(paths, boost::first_finder(sep, boost::is_iequal()));
          it != string_split_iterator(); ++it) {
-      const fs::path p(boost::copy_range<std::string>(*it));
+      const fs::path p = fs::u8path(boost::copy_range<std::string>(*it));
       if (fs::exists(p) && fs::is_directory(p)) {
-        const std::string path = fs::absolute(p).string();
-        add_font_dir(path);
+        add_font_dir(fs_generic_string(fs::absolute(p)));
       }
     }
   }
@@ -247,7 +247,7 @@ void FontCache::register_font_file(const std::string& path)
 
 void FontCache::add_font_dir(const std::string& path)
 {
-  if (!fs::is_directory(path)) {
+  if (!fs::is_directory(fs::u8path(path))) {
     return;
   }
   if (!FcConfigAppFontAddDir(this->config, reinterpret_cast<const FcChar8 *>(path.c_str()))) {

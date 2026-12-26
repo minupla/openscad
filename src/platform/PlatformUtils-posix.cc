@@ -35,11 +35,11 @@ static std::string readText(const std::string& path)
 // see http://standards.freedesktop.org/basedir-spec/basedir-spec-latest.html
 static fs::path getXdgConfigDir()
 {
-  const char *xdg_env = getenv("XDG_CONFIG_HOME");
+  const char *xdg_env = std::getenv("XDG_CONFIG_HOME");
   if (xdg_env && fs::exists(fs::path{xdg_env})) {
     return fs::path{xdg_env};
   } else {
-    const char *home = getenv("HOME");
+    const char *home = std::getenv("HOME");
     if (home) {
       return fs::path{home} / ".config";
     }
@@ -76,11 +76,11 @@ std::string PlatformUtils::userDocumentsPath()
 {
   fs::path user_documents_path;
 
-  const char *xdg_env = getenv("XDG_DOCUMENTS_DIR");
+  const char *xdg_env = std::getenv("XDG_DOCUMENTS_DIR");
   if (xdg_env && fs::exists(fs::path(xdg_env))) {
     user_documents_path = fs::path(xdg_env);
   } else {
-    const char *home = getenv("HOME");
+    const char *home = std::getenv("HOME");
     if (home) {
       fs::path home_path{home};
       const auto user_dirs = getXdgUserDir("XDG_DOCUMENTS_DIR");
@@ -101,7 +101,7 @@ std::string PlatformUtils::userDocumentsPath()
 
 std::string PlatformUtils::documentsPath()
 {
-  const char *home = getenv("HOME");
+  const char *home = std::getenv("HOME");
   if (home) {
     fs::path docpath(home);
     docpath = docpath / ".local" / "share";

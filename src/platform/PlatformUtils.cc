@@ -4,9 +4,14 @@
 #include <cstdlib>
 #include <filesystem>
 #include <iomanip>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+#if defined(_WIN32)
+#include <windows.h>
+#endif
 
 #include "utils/printutils.h"
 
@@ -208,11 +213,67 @@ fs::path PlatformUtils::resourcePath(const std::string& resource)
   return resource_dir;
 }
 
+std::optional<std::string> PlatformUtils::getenv(const char *name)
+{
+  if (name == nullptr || *name == '\0') {
+    return std::nullopt;
+  }
+#if defined(_WIN32)
+  const int wname_len = MultiByteToWideChar(CP_UTF8, 0, name, -1, nullptr, 0);
+  if (wname_len <= 0) {
+    return std::nullopt;
+  }
+  std::wstring wname(static_cast<size_t>(wname_len), L'\0');
+  if (MultiByteToWideChar(CP_UTF8, 0, name, -1, wname.data(), wname_len) <= 0) {
+    return std::nullopt;
+  }
+
+  SetLastError(ERROR_SUCCESS);
+  DWORD wval_len = GetEnvironmentVariableW(wname.c_str(), nullptr, 0);
+  if (wval_len == 0) {
+    if (GetLastError() == ERROR_ENVVAR_NOT_FOUND) {
+      return std::nullopt;
+    }
+    return std::string{};
+  }
+
+  std::wstring wval(static_cast<size_t>(wval_len), L'\0');
+  DWORD written = GetEnvironmentVariableW(wname.c_str(), wval.data(), wval_len);
+  while (written >= wval_len) {
+    wval_len = written + 1;
+    wval.resize(static_cast<size_t>(wval_len));
+    written = GetEnvironmentVariableW(wname.c_str(), wval.data(), wval_len);
+  }
+  if (written == 0) {
+    if (GetLastError() == ERROR_ENVVAR_NOT_FOUND) {
+      return std::nullopt;
+    }
+    return std::string{};
+  }
+  wval.resize(static_cast<size_t>(written));
+
+  const int utf8_len = WideCharToMultiByte(CP_UTF8, 0, wval.data(), static_cast<int>(wval.size()),
+                                           nullptr, 0, nullptr, nullptr);
+  if (utf8_len <= 0) {
+    return std::string{};
+  }
+  std::string result(static_cast<size_t>(utf8_len), '\0');
+  WideCharToMultiByte(CP_UTF8, 0, wval.data(), static_cast<int>(wval.size()), result.data(), utf8_len,
+                      nullptr, nullptr);
+  return result;
+#else
+  const char *ptr = std::getenv(name);
+  if (ptr == nullptr) {
+    return std::nullopt;
+  }
+  return std::string(ptr);
+#endif
+}
+
 int PlatformUtils::setenv(const char *name, const char *value, int overwrite)
 {
 #if defined(_WIN32)
-  const char *ptr = getenv(name);
-  if ((overwrite == 0) && (ptr != nullptr)) {
+  if ((overwrite == 0) && PlatformUtils::getenv(name).has_value()) {
     return 0;
   }
 

@@ -7,7 +7,13 @@
 #include <string>
 #include <system_error>
 
+#include "io/fileutils.h"
+#include "platform/PlatformUtils.h"
 #include "utils/scope_guard.hpp"
+
+#ifdef _WIN32
+#include <cstdlib>
+#endif
 
 #ifndef _WIN32
 
@@ -55,3 +61,47 @@ TEST_CASE("find_valid_path treats inaccessible files as not found", "[core][pars
 }
 
 #endif  // _WIN32
+
+TEST_CASE("PlatformUtils::getenv preserves UTF-8 values", "[core][parsersettings][platform]")
+{
+  constexpr const char *var_name = "OPENSCAD_UTF8_TEST_VAR";
+  constexpr const char *unset_name = "OPENSCAD_UTF8_TEST_UNSET_VAR";
+  const std::string expected = "C:\\test-\xD1\xBD-\xE2\x98\xBA";
+
+#ifdef _WIN32
+  _wputenv_s(L"OPENSCAD_UTF8_TEST_VAR", L"C:\\test-\u047D-\u263A");
+  auto cleanup = sg::make_scope_guard([&]() { _wputenv_s(L"OPENSCAD_UTF8_TEST_VAR", L""); });
+#else
+  ::setenv(var_name, expected.c_str(), 1);
+  auto cleanup = sg::make_scope_guard([&]() { ::unsetenv(var_name); });
+#endif
+
+  const auto val = PlatformUtils::getenv(var_name);
+  REQUIRE(val.has_value());
+  CHECK(*val == expected);
+  CHECK_FALSE(PlatformUtils::getenv(unset_name).has_value());
+}
+
+TEST_CASE("find_valid_path resolves library files in UTF-8 OPENSCADPATH directory",
+          "[core][parsersettings]")
+{
+  const std::string utf8_marker = "\xD1\xBD";
+  const fs::path dir = fs::temp_directory_path() / fs::u8path("openscad-utf8-" + utf8_marker + "-" +
+                                                              std::to_string(std::random_device{}()));
+  fs::create_directories(dir);
+  std::ofstream(dir / "unicode_mod.scad") << "cube(1);\n";
+
+  const auto saved_paths = get_library_path();
+  auto cleanup = sg::make_scope_guard([&]() {
+    extern std::vector<std::string> librarypath;
+    librarypath = saved_paths;
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+  });
+
+  add_librarydir(fs_generic_string(dir));
+  const fs::path found = find_valid_path(fs::temp_directory_path(), "unicode_mod.scad");
+  CHECK_FALSE(found.empty());
+  CHECK(fs::exists(found));
+  CHECK(fs_generic_string(found).find(utf8_marker) != std::string::npos);
+}

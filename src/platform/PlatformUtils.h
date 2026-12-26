@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <optional>
 #include <string>
 
 #include <sys/stat.h>
@@ -83,6 +84,16 @@ const std::string sysinfo(bool extended = true);
  * @return the short system info
  */
 const std::string user_agent();
+
+/**
+ * Platform abstraction to read environment variables as UTF-8. On Windows,
+ * narrow getenv() uses the ANSI code page and mangles characters that cannot
+ * be represented there; this uses GetEnvironmentVariableW() instead.
+ *
+ * @param name name of the environment variable (UTF-8).
+ * @return the value encoded as UTF-8, or std::nullopt if unset.
+ */
+std::optional<std::string> getenv(const char *name);
 
 /**
  * Platform abstraction to set environment variables. Windows/MinGW

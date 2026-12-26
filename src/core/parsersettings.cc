@@ -33,9 +33,9 @@ const std::vector<std::string>& get_library_path()
 fs::path search_libs(const fs::path& localpath)
 {
   for (const auto& dir : librarypath) {
-    fs::path usepath = fs::path(dir) / localpath;
+    fs::path usepath = fs::u8path(dir) / localpath;
     if (fs::exists(usepath) && !fs::is_directory(usepath)) {
-      return usepath.string();
+      return usepath;
     }
   }
   return {};
@@ -111,7 +111,7 @@ fs::path find_valid_path(const fs::path& sourcepath, const fs::path& localpath,
                          const std::vector<std::string> *openfilenames)
 {
   try {
-    return {fs_generic_string(find_valid_path_(sourcepath, localpath, openfilenames))};
+    return fs::u8path(fs_generic_string(find_valid_path_(sourcepath, localpath, openfilenames)));
   } catch (const fs::filesystem_error&) {
     // A candidate that can't be inspected (e.g. permission denied on a parent directory) is
     // treated like a missing file: all callers already handle an empty result as "not found".
@@ -144,8 +144,8 @@ static bool path_contains_file(fs::path dir, fs::path file)
 fs::path get_library_for_path(const fs::path& localpath)
 {
   for (const auto& libpath : librarypath) {
-    if (path_contains_file(fs::path(libpath), localpath)) {
-      return libpath;
+    if (path_contains_file(fs::u8path(libpath), localpath)) {
+      return fs::u8path(libpath);
     }
   }
   return {};
@@ -154,17 +154,17 @@ fs::path get_library_for_path(const fs::path& localpath)
 void parser_init()
 {
   // Add paths from OPENSCADPATH before adding built-in paths
-  const char *openscadpaths = getenv("OPENSCADPATH");
+  const auto openscadpaths = PlatformUtils::getenv("OPENSCADPATH");
   if (openscadpaths) {
-    std::string paths(openscadpaths);
+    std::string paths = *openscadpaths;
     std::string sep = PlatformUtils::pathSeparatorChar();
     using string_split_iterator = boost::split_iterator<std::string::iterator>;
     for (string_split_iterator it =
            boost::make_split_iterator(paths, boost::first_finder(sep, boost::is_iequal()));
          it != string_split_iterator(); ++it) {
       auto str{boost::copy_range<std::string>(*it)};
-      fs::path abspath = str.empty() ? fs::current_path() : fs::absolute(fs::path(str));
-      add_librarydir(abspath.generic_string());
+      fs::path abspath = str.empty() ? fs::current_path() : fs::absolute(fs::u8path(str));
+      add_librarydir(fs_generic_string(abspath));
     }
   }
 

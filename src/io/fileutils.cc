@@ -48,7 +48,8 @@ fs::path fs_canonical(const fs::path& p)
 
 std::string fs_generic_string(const fs::path& p)
 {
-  std::string s = p.generic_string();
+  const auto u8 = p.generic_u8string();
+  std::string s(u8.begin(), u8.end());
   if (fs_is_unc(p) && s.compare(0, 2, "//") != 0) s.insert(0, "/");
   return s;
 }

@@ -151,8 +151,8 @@ std::string LibraryInfo::info()
   std::string cgal_2d_kernel = "";
 #endif  // ENABLE_CGAL
 
-  const char *env_path = getenv("OPENSCADPATH");
-  const char *env_font_path = getenv("OPENSCAD_FONT_PATH");
+  const auto env_path = PlatformUtils::getenv("OPENSCADPATH");
+  const auto env_font_path = PlatformUtils::getenv("OPENSCAD_FONT_PATH");
 
   s << "OpenSCAD Version: " << openscad_detailedversionnumber
     << "\nSystem information: " << PlatformUtils::sysinfo()
@@ -195,14 +195,13 @@ std::string LibraryInfo::info()
     << "\nUser Examples Path: " << PlatformUtils::userExamplesPath()
     << "\nUser Config Path: " << PlatformUtils::userConfigPath()
     << "\nBackup Path: " << PlatformUtils::backupPath()
-    << "\nOPENSCADPATH: " << (env_path == nullptr ? "<not set>" : env_path)
-    << "\nOpenSCAD library path:\n";
+    << "\nOPENSCADPATH: " << (env_path ? *env_path : "<not set>") << "\nOpenSCAD library path:\n";
 
   for (const auto& path : librarypath) {
     s << "  " << path << "\n";
   }
 
-  s << "\nOPENSCAD_FONT_PATH: " << (env_font_path == nullptr ? "<not set>" : env_font_path)
+  s << "\nOPENSCAD_FONT_PATH: " << (env_font_path ? *env_font_path : "<not set>")
     << "\nOpenSCAD font path:\n";
 
   for (const auto& path : fontpath) {
