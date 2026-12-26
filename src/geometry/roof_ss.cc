@@ -100,6 +100,10 @@ std::unique_ptr<PolySet> straight_skeleton_roof(const Polygon2d& poly)
     const std::vector<CGAL_Polygon_with_holes_2> shapes = polygons_with_holes(*polytree, scale_bits);
     for (const CGAL_Polygon_with_holes_2& shape : shapes) {
       const CGAL_SsPtr ss = CGAL::create_interior_straight_skeleton_2(shape);
+      if (!ss) {
+        RAISE_ROOF_EXCEPTION(
+          "Straight skeleton computation failed; polygon may be degenerate or self-touching");
+      }
       // store heights of vertices
       auto vector2d_comp = [](const Vector2d& a, const Vector2d& b) {
         return (a[0] < b[0]) || (a[0] == b[0] && a[1] < b[1]);
